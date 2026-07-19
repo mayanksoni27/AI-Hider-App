@@ -1,0 +1,606 @@
+import React, { useState, useEffect } from 'react';
+import { motion, AnimatePresence } from 'motion/react';
+import { 
+  ShieldAlert, HardDrive, Lock, ShieldCheck, 
+  Menu, X, LayoutDashboard, Image, Video, 
+  Mic, FileText, StickyNote, Users, Settings as SettingsIcon,
+  ArrowLeft 
+} from 'lucide-react';
+
+import { VaultState, SecureItem, SecureNote, SecureContact, VaultSettings } from './types';
+import { getInitialState, saveVaultState } from './utils/storage';
+
+import LockScreen from './components/LockScreen';
+import Dashboard from './components/Dashboard';
+import MediaGallery from './components/MediaGallery';
+import AudioVault from './components/AudioVault';
+import NotesVault from './components/NotesVault';
+import ContactsVault from './components/ContactsVault';
+import FilesVault from './components/FilesVault';
+import SettingsVault from './components/SettingsVault';
+
+const DECOY_STORAGE_KEY = 'secure_vault_decoy_state_v1';
+
+export default function App() {
+  const [isLocked, setIsLocked] = useState(true);
+  const [isDecoyActive, setIsDecoyActive] = useState(false);
+  const [activeTab, setActiveTab] = useState('dashboard');
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+
+  // States
+  const [realState, setRealState] = useState<VaultState>(() => getInitialState());
+  const [decoyState, setDecoyState] = useState<VaultState>(() => {
+    if (typeof window !== 'undefined') {
+      const saved = localStorage.getItem(DECOY_STORAGE_KEY);
+      if (saved) {
+        try {
+          return JSON.parse(saved);
+        } catch (e) {
+          console.error(e);
+        }
+      }
+    }
+    // Default initial blank decoy state
+    return {
+      items: [],
+      notes: [],
+      contacts: [],
+      settings: {
+        pin: '1234',
+        decoyPin: '0000',
+        securityQuestion: 'Favorite color?',
+        securityAnswer: 'blue',
+        theme: 'liquid-glass',
+        isCalculatorDecoy: true,
+        highRefreshRate: true,
+        dynamicTheme: true,
+        blurSensitiveContent: false,
+        hapticFeedback: true,
+      }
+    };
+  });
+
+  // Active operating state pointer
+  const activeState = isDecoyActive ? decoyState : realState;
+
+  // Persist states automatically
+  useEffect(() => {
+    if (isDecoyActive) {
+      localStorage.setItem(DECOY_STORAGE_KEY, JSON.stringify(decoyState));
+    } else {
+      saveVaultState(realState);
+    }
+  }, [realState, decoyState, isDecoyActive]);
+
+  const handleUnlock = (decoyMode: boolean) => {
+    setIsDecoyActive(decoyMode);
+    setIsLocked(false);
+  };
+
+  const handleLock = () => {
+    setIsLocked(true);
+    setMobileMenuOpen(false);
+  };
+
+  // Add Item (Photo, Video, Audio, File)
+  const handleAddItem = (item: SecureItem) => {
+    const update = (prev: VaultState): VaultState => ({
+      ...prev,
+      items: [item, ...prev.items],
+    });
+    if (isDecoyActive) {
+      setDecoyState(update);
+    } else {
+      setRealState(update);
+    }
+  };
+
+  // Delete Item
+  const handleDeleteItem = (id: string) => {
+    const update = (prev: VaultState): VaultState => ({
+      ...prev,
+      items: prev.items.filter((item) => item.id !== id),
+    });
+    if (isDecoyActive) {
+      setDecoyState(update);
+    } else {
+      setRealState(update);
+    }
+  };
+
+  // Add Note
+  const handleAddNote = (note: SecureNote) => {
+    const update = (prev: VaultState): VaultState => ({
+      ...prev,
+      notes: [note, ...prev.notes],
+    });
+    if (isDecoyActive) {
+      setDecoyState(update);
+    } else {
+      setRealState(update);
+    }
+  };
+
+  // Update Note
+  const handleUpdateNote = (updatedNote: SecureNote) => {
+    const update = (prev: VaultState): VaultState => ({
+      ...prev,
+      notes: prev.notes.map((note) => (note.id === updatedNote.id ? updatedNote : note)),
+    });
+    if (isDecoyActive) {
+      setDecoyState(update);
+    } else {
+      setRealState(update);
+    }
+  };
+
+  // Delete Note
+  const handleDeleteNote = (id: string) => {
+    const update = (prev: VaultState): VaultState => ({
+      ...prev,
+      notes: prev.notes.filter((note) => note.id !== id),
+    });
+    if (isDecoyActive) {
+      setDecoyState(update);
+    } else {
+      setRealState(update);
+    }
+  };
+
+  // Add Contact
+  const handleAddContact = (contact: SecureContact) => {
+    const update = (prev: VaultState): VaultState => ({
+      ...prev,
+      contacts: [contact, ...prev.contacts],
+    });
+    if (isDecoyActive) {
+      setDecoyState(update);
+    } else {
+      setRealState(update);
+    }
+  };
+
+  // Update Contact
+  const handleUpdateContact = (updatedContact: SecureContact) => {
+    const update = (prev: VaultState): VaultState => ({
+      ...prev,
+      contacts: prev.contacts.map((c) => (c.id === updatedContact.id ? updatedContact : c)),
+    });
+    if (isDecoyActive) {
+      setDecoyState(update);
+    } else {
+      setRealState(update);
+    }
+  };
+
+  // Delete Contact
+  const handleDeleteContact = (id: string) => {
+    const update = (prev: VaultState): VaultState => ({
+      ...prev,
+      contacts: prev.contacts.filter((c) => c.id !== id),
+    });
+    if (isDecoyActive) {
+      setDecoyState(update);
+    } else {
+      setRealState(update);
+    }
+  };
+
+  // Update Settings
+  const handleUpdateSettings = (settings: VaultSettings) => {
+    const update = (prev: VaultState): VaultState => ({
+      ...prev,
+      settings,
+    });
+    if (isDecoyActive) {
+      setDecoyState(update);
+    } else {
+      setRealState(update);
+    }
+  };
+
+  // Import JSON Backup state
+  const handleImportBackup = (backup: { items: SecureItem[]; notes: SecureNote[]; contacts: SecureContact[]; settings: VaultSettings }) => {
+    const update = (): VaultState => ({
+      items: backup.items,
+      notes: backup.notes,
+      contacts: backup.contacts,
+      settings: backup.settings,
+    });
+    if (isDecoyActive) {
+      setDecoyState(update);
+    } else {
+      setRealState(update);
+    }
+  };
+
+  // Clear All
+  const handleClearAll = () => {
+    const cleared: VaultState = {
+      items: [],
+      notes: [],
+      contacts: [],
+      settings: activeState.settings,
+    };
+    if (isDecoyActive) {
+      setDecoyState(cleared);
+    } else {
+      setRealState(cleared);
+    }
+  };
+
+  // Navigate to different tabs directly from Dashboard callbacks
+  const handleNavigate = (section: string) => {
+    setActiveTab(section);
+  };
+
+  // Render components dynamically based on active tab
+  const renderContent = () => {
+    switch (activeTab) {
+      case 'dashboard':
+        return (
+          <Dashboard
+            items={activeState.items}
+            notes={activeState.notes}
+            contacts={activeState.contacts}
+            onNavigate={handleNavigate}
+            isDecoy={isDecoyActive}
+            onLock={handleLock}
+          />
+        );
+      case 'photos':
+        return (
+          <MediaGallery
+            type="photo"
+            items={activeState.items}
+            onAddItem={handleAddItem}
+            onDeleteItem={handleDeleteItem}
+          />
+        );
+      case 'videos':
+        return (
+          <MediaGallery
+            type="video"
+            items={activeState.items}
+            onAddItem={handleAddItem}
+            onDeleteItem={handleDeleteItem}
+          />
+        );
+      case 'audio':
+        return (
+          <AudioVault
+            items={activeState.items}
+            onAddItem={handleAddItem}
+            onDeleteItem={handleDeleteItem}
+          />
+        );
+      case 'files':
+        return (
+          <FilesVault
+            items={activeState.items}
+            onAddItem={handleAddItem}
+            onDeleteItem={handleDeleteItem}
+          />
+        );
+      case 'notes':
+        return (
+          <NotesVault
+            notes={activeState.notes}
+            onAddNote={handleAddNote}
+            onUpdateNote={handleUpdateNote}
+            onDeleteNote={handleDeleteNote}
+          />
+        );
+      case 'contacts':
+        return (
+          <ContactsVault
+            contacts={activeState.contacts}
+            onAddContact={handleAddContact}
+            onUpdateContact={handleUpdateContact}
+            onDeleteContact={handleDeleteContact}
+          />
+        );
+      case 'settings':
+        return (
+          <SettingsVault
+            settings={activeState.settings}
+            items={activeState.items}
+            notes={activeState.notes}
+            contacts={activeState.contacts}
+            onUpdateSettings={handleUpdateSettings}
+            onClearAll={handleClearAll}
+            onImportBackup={handleImportBackup}
+          />
+        );
+      default:
+        return null;
+    }
+  };
+
+  // Render LockScreen if app is locked
+  if (isLocked) {
+    return (
+      <LockScreen 
+        settings={realState.settings} // Lock always verifies against the main real pin
+        onUnlock={handleUnlock} 
+      />
+    );
+  }
+
+  // Visual classes for different themes
+  const getThemeClasses = () => {
+    switch (activeState.settings.theme) {
+      case 'deep-obsidian':
+        return {
+          bg: 'bg-black text-gray-100',
+          gradient: 'bg-gradient-to-br from-[#0c0d12] to-[#000000]',
+          card: 'bg-[#12131A] border border-white/[0.04]',
+          sidebar: 'bg-[#090A10] border-r border-white/[0.03]',
+          activeText: 'text-white bg-white/5',
+          pills: 'border-white/5 bg-[#12131A] text-gray-400 hover:text-white',
+        };
+      case 'amethyst-dusk':
+        return {
+          bg: 'bg-[#090712] text-gray-200',
+          gradient: 'bg-gradient-to-br from-[#0B061C] to-[#120C28]',
+          card: 'bg-[#18112C] border border-[#8B5CF6]/10',
+          sidebar: 'bg-[#0F0822] border-r border-[#8B5CF6]/10',
+          activeText: 'text-[#C084FC] bg-[#8B5CF6]/10 border border-[#8B5CF6]/20',
+          pills: 'border-purple-500/10 bg-[#1A1231] text-purple-300 hover:text-white',
+        };
+      case 'liquid-glass':
+      default:
+        return {
+          bg: 'bg-[#0C0E17] text-gray-100',
+          gradient: 'bg-gradient-to-br from-[#0C0E17] via-[#101323] to-[#14172C]',
+          card: 'bg-[#121422] border border-white/[0.05]',
+          sidebar: 'bg-[#090B12] border-r border-white/[0.04]',
+          activeText: 'text-indigo-400 bg-indigo-500/10 border border-indigo-500/10',
+          pills: 'border-white/[0.03] bg-[#121422] text-gray-400 hover:text-white',
+        };
+    }
+  };
+
+  const theme = getThemeClasses();
+
+  const navigationItems = [
+    { id: 'dashboard', name: 'Dashboard', icon: LayoutDashboard },
+    { id: 'photos', name: 'Secret Photos', icon: Image },
+    { id: 'videos', name: 'Hidden Videos', icon: Video },
+    { id: 'audio', name: 'Secure Audio', icon: Mic },
+    { id: 'files', name: 'Safe Files', icon: FileText },
+    { id: 'notes', name: 'Secure Notes', icon: StickyNote },
+    { id: 'contacts', name: 'Secret Contacts', icon: Users },
+    { id: 'settings', name: 'Configurations', icon: SettingsIcon },
+  ];
+
+  return (
+    <div className={`min-h-screen ${theme.bg} ${theme.gradient} flex flex-col relative overflow-hidden font-sans select-none`}>
+      {/* Background Decorative Blur Gradients based on theme */}
+      {activeState.settings.theme === 'amethyst-dusk' ? (
+        <>
+          <div className="absolute top-[-10%] left-[-10%] w-[50%] h-[50%] rounded-full bg-purple-500/10 blur-[130px] pointer-events-none" />
+          <div className="absolute bottom-[-15%] right-[-10%] w-[50%] h-[50%] rounded-full bg-fuchsia-500/10 blur-[130px] pointer-events-none" />
+        </>
+      ) : activeState.settings.theme === 'liquid-glass' ? (
+        <>
+          <div className="absolute top-[-10%] left-[-10%] w-[50%] h-[50%] rounded-full bg-indigo-500/10 blur-[130px] pointer-events-none" />
+          <div className="absolute bottom-[-15%] right-[-10%] w-[50%] h-[50%] rounded-full bg-blue-500/10 blur-[130px] pointer-events-none" />
+        </>
+      ) : null}
+
+      {/* Main Top Header Navigation */}
+      <header className="sticky top-0 z-40 bg-black/40 backdrop-blur-md border-b border-white/5 px-6 py-4 flex items-center justify-between">
+        <div className="flex items-center gap-2.5">
+          {/* Quick mobile menu button */}
+          <button
+            onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
+            className="md:hidden p-2 bg-white/5 hover:bg-white/10 rounded-xl text-gray-300"
+            id="btn-mobile-menu"
+          >
+            {mobileMenuOpen ? <X className="w-4.5 h-4.5" /> : <Menu className="w-4.5 h-4.5" />}
+          </button>
+
+          <div className="flex items-center gap-2">
+            <div className="p-2 bg-indigo-500/10 border border-indigo-500/10 rounded-xl">
+              <ShieldCheck className="w-4.5 h-4.5 text-indigo-400" />
+            </div>
+            <div>
+              <h1 className="text-sm font-semibold tracking-wide text-white flex items-center gap-2">
+                MY VAULT
+                {isDecoyActive && (
+                  <span className="text-[9px] bg-amber-500/15 text-amber-400 px-2 py-0.5 rounded-full font-mono uppercase border border-amber-500/20">
+                    Decoy Mode
+                  </span>
+                )}
+              </h1>
+              <p className="text-[10px] text-gray-500 uppercase tracking-widest font-mono">End-to-end local safe</p>
+            </div>
+          </div>
+        </div>
+
+        <div className="flex items-center gap-3">
+          {/* Status Indicators */}
+          <div className="hidden sm:flex items-center gap-4 text-xs font-mono text-gray-500 pr-2">
+            <div className="flex items-center gap-1.5">
+              <div className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-ping" />
+              <span>Shield Active</span>
+            </div>
+            <div className="flex items-center gap-1.5">
+              <HardDrive className="w-3.5 h-3.5" />
+              <span>Local storage</span>
+            </div>
+          </div>
+
+          <button
+            onClick={handleLock}
+            className="px-3.5 py-2 bg-red-500/10 hover:bg-red-500 text-red-400 hover:text-white rounded-xl text-xs font-semibold flex items-center gap-1.5 transition-all active:scale-95 border border-red-500/10"
+            id="btn-lock-header"
+          >
+            <Lock className="w-3.5 h-3.5" />
+            <span>Lock</span>
+          </button>
+        </div>
+      </header>
+
+      {/* Main Body Layout */}
+      <div className="flex-1 flex w-full max-w-7xl mx-auto z-10">
+        {/* Sidebar Navigation - Desktop */}
+        <aside className={`hidden md:block w-64 ${theme.sidebar} p-5 space-y-6 flex-shrink-0`} id="desktop-sidebar">
+          <div className="space-y-1">
+            <span className="text-[9px] font-bold text-gray-500 uppercase tracking-widest pl-3">Navigation</span>
+            <div className="space-y-1 pt-2">
+              {navigationItems.map((item) => {
+                const Icon = item.icon;
+                const isSelected = activeTab === item.id;
+                return (
+                  <button
+                    key={item.id}
+                    onClick={() => setActiveTab(item.id)}
+                    className={`w-full flex items-center gap-3 px-4 py-3 rounded-2xl text-xs font-medium transition-all text-left ${
+                      isSelected
+                        ? theme.activeText
+                        : 'text-gray-400 hover:text-white hover:bg-white/5'
+                    }`}
+                    id={`nav-item-${item.id}`}
+                  >
+                    <Icon className="w-4.5 h-4.5" />
+                    <span>{item.name}</span>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          {/* Quick Stats sidebar widget */}
+          <div className="pt-4 border-t border-white/[0.04]">
+            <div className="bg-white/[0.02] border border-white/5 rounded-2xl p-4 space-y-3">
+              <h4 className="text-[10px] font-bold text-gray-400 uppercase tracking-widest">Safe Statistics</h4>
+              <div className="space-y-2 text-[11px] text-gray-500">
+                <div className="flex justify-between">
+                  <span>Secret Photos:</span>
+                  <span className="text-white font-mono">{activeState.items.filter(i => i.category === 'photo').length}</span>
+                </div>
+                <div className="flex justify-between">
+                  <span>Hidden Videos:</span>
+                  <span className="text-white font-mono">{activeState.items.filter(i => i.category === 'video').length}</span>
+                </div>
+                <div className="flex justify-between">
+                  <span>Secure Audio:</span>
+                  <span className="text-white font-mono">{activeState.items.filter(i => i.category === 'audio').length}</span>
+                </div>
+                <div className="flex justify-between">
+                  <span>Safe Files:</span>
+                  <span className="text-white font-mono">{activeState.items.filter(i => i.category === 'file').length}</span>
+                </div>
+                <div className="flex justify-between">
+                  <span>Secret Contacts:</span>
+                  <span className="text-white font-mono">{activeState.contacts.length}</span>
+                </div>
+              </div>
+            </div>
+          </div>
+        </aside>
+
+        {/* Mobile Slide-Out Drawer Menu */}
+        <AnimatePresence>
+          {mobileMenuOpen && (
+            <>
+              <motion.div
+                initial={{ opacity: 0 }}
+                animate={{ opacity: 1 }}
+                exit={{ opacity: 0 }}
+                onClick={() => setMobileMenuOpen(false)}
+                className="fixed inset-0 z-40 bg-black/80 backdrop-blur-sm md:hidden"
+              />
+              <motion.aside
+                initial={{ x: '-100%' }}
+                animate={{ x: 0 }}
+                exit={{ x: '-100%' }}
+                transition={{ type: 'spring', damping: 25, stiffness: 200 }}
+                className={`fixed top-0 bottom-0 left-0 w-72 z-50 ${theme.bg} ${theme.sidebar} p-6 flex flex-col justify-between md:hidden`}
+                id="mobile-sidebar"
+              >
+                <div className="space-y-6">
+                  <div className="flex items-center justify-between">
+                    <div className="flex items-center gap-2">
+                      <ShieldCheck className="w-5 h-5 text-indigo-400" />
+                      <span className="text-sm font-semibold text-white tracking-wide">SECURE VAULT</span>
+                    </div>
+                    <button
+                      onClick={() => setMobileMenuOpen(false)}
+                      className="p-1.5 hover:bg-white/5 rounded-lg text-gray-400 hover:text-white"
+                      id="btn-close-mobile-menu"
+                    >
+                      <X className="w-5 h-5" />
+                    </button>
+                  </div>
+
+                  <div className="space-y-1">
+                    {navigationItems.map((item) => {
+                      const Icon = item.icon;
+                      const isSelected = activeTab === item.id;
+                      return (
+                        <button
+                          key={item.id}
+                          onClick={() => {
+                            setActiveTab(item.id);
+                            setMobileMenuOpen(false);
+                          }}
+                          className={`w-full flex items-center gap-3 px-4 py-3.5 rounded-2xl text-xs font-medium transition-all text-left ${
+                            isSelected
+                              ? theme.activeText
+                              : 'text-gray-400 hover:text-white hover:bg-white/5'
+                          }`}
+                          id={`mob-nav-${item.id}`}
+                        >
+                          <Icon className="w-4.5 h-4.5" />
+                          <span>{item.name}</span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                {/* Mobile Bottom Stats details */}
+                <div className="space-y-2 bg-white/[0.01] border border-white/5 rounded-2xl p-4">
+                  <p className="text-[10px] text-gray-500 uppercase tracking-widest font-mono">Active Sandbox</p>
+                  <p className="text-xs text-gray-300">All information is securely written inside localized localStorage partitions.</p>
+                </div>
+              </motion.aside>
+            </>
+          )}
+        </AnimatePresence>
+
+        {/* Main Workspace View Frame */}
+        <main className="flex-1 overflow-y-auto p-4 sm:p-6 lg:p-8 space-y-6" id="main-workspace-frame">
+          <AnimatePresence mode="wait">
+            <motion.div
+              key={activeTab}
+              initial={{ opacity: 0, y: 8 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -8 }}
+              transition={{ duration: 0.15 }}
+              className="h-full space-y-4"
+            >
+              {activeTab !== 'dashboard' && (
+                <button
+                  onClick={() => setActiveTab('dashboard')}
+                  className="group mb-2 inline-flex items-center gap-1.5 text-xs font-semibold text-gray-400 hover:text-white bg-white/5 hover:bg-white/10 px-3.5 py-2 rounded-xl border border-white/5 transition-all active:scale-95"
+                  id="btn-back-to-dashboard"
+                >
+                  <ArrowLeft className="w-3.5 h-3.5 group-hover:-translate-x-0.5 transition-transform" />
+                  <span>Back to Dashboard</span>
+                </button>
+              )}
+              {renderContent()}
+            </motion.div>
+          </AnimatePresence>
+        </main>
+      </div>
+
+      {/* Background glowing line overlays inside themes */}
+      <div className="absolute inset-x-0 bottom-0 h-[1px] bg-gradient-to-r from-transparent via-indigo-500/10 to-transparent pointer-events-none" />
+    </div>
+  );
+}
